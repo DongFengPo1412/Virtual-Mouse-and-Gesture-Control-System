@@ -1,6 +1,6 @@
 # Virtual Mouse and Gesture Control — Setup and operation
 
-[简体中文](setup.zh-CN.md) · **English** · [日本語](setup.ja.md) · [Overview](../README_EN.md)
+[简体中文](setup.zh-CN.md) · **English** · [日本語](setup.ja.md) · [Overview](../README.md)
 
 <a id="structure"></a>
 

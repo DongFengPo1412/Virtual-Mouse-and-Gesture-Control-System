@@ -1,6 +1,6 @@
 # Virtual Mouse and Gesture Control — 技术说明
 
-**简体中文** · [English](technical-notes.en.md) · [日本語](technical-notes.ja.md) · [项目首页](../README.md)
+**简体中文** · [English](technical-notes.en.md) · [日本語](technical-notes.ja.md) · [项目首页](../README_ZH.md)
 
 <a id="source-map"></a>
 
