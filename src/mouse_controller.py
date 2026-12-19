@@ -46,39 +46,53 @@ class MouseController:
             self.mouse_thread.start()
 
     def _release_left(self):
-        if self.is_left_clicked:
-            # A held button must be releasable even at a fail-safe corner.
-            # Only this release bypasses the corner check, under the same lock.
-            old = self._input.FAILSAFE
+        if not self.is_left_clicked:
+            return True
+        # One retry per release request. Only mouseUp bypasses the corner check.
+        old = self._input.FAILSAFE
+        for _ in range(2):
             try:
                 self._input.FAILSAFE = False
                 self._input.mouseUp()
+            except Exception as exc:
+                self.last_error = f"Left release failed: {exc}"
+            else:
+                self.is_left_clicked = False
+                return True
             finally:
                 self._input.FAILSAFE = old
-                self.is_left_clicked = False
+        # Preserve the pending release for an explicit retry or shutdown.
+        self.active = False
+        self._clear_tracking("Release Failed")
+        return False
+
+    def _clear_tracking(self, reason):
+        self.is_right_clicked = False
+        self.has_target = False
+        self.scroll_start_y = None
+        self.prev_x_track = None
+        self.prev_y_track = None
+        self.action_val = reason
 
     def release_input(self, reason="No Hand"):
         with self._lock:
-            try:
-                self._release_left()
-            finally:
-                self.is_right_clicked = False
-                self.has_target = False
-                self.scroll_start_y = None
-                self.prev_x_track = None
-                self.prev_y_track = None
-                self.action_val = reason
+            if not self._release_left():
+                return False
+            self._clear_tracking(reason)
+            return True
 
     def set_active(self, active):
         with self._lock:
             self.active = bool(active) and not self._stop.is_set()
-            self.release_input("Ready" if self.active else "System Off")
+            return self.release_input("Ready" if self.active else "System Off")
 
     def close(self):
         self._stop.set()
         self.set_active(False)
         if self.mouse_thread is not None and self.mouse_thread is not threading.current_thread():
             self.mouse_thread.join(timeout=1.0)
+        with self._lock:
+            return not self.is_left_clicked
 
     def _mouse_interpolation_loop(self):
         while not self._stop.is_set():
@@ -108,7 +122,6 @@ class MouseController:
     def move_and_action(self, lmList, fingers, palm_scale, img=None):
         with self._lock:
             if not self.active:
-                self.release_input("System Off")
                 return
             if not lmList:
                 self.release_input("No Hand")
@@ -160,7 +173,8 @@ class MouseController:
                     self._input.mouseDown()
                 self.action_val = "Left Click / Drag"
             else:
-                self._release_left()
+                if not self._release_left():
+                    return
                 self.action_val = "Moving"
             self.scroll_start_y = None
         elif not scroll and right_pinched:
@@ -170,11 +184,13 @@ class MouseController:
                 self._input.rightClick()
                 self.last_right_click_time = now
             self.action_val = "Right Click"
-            self._release_left()
+            if not self._release_left():
+                return
             self.scroll_start_y = None
         elif scroll:
             self.has_target = False
-            self._release_left()
+            if not self._release_left():
+                return
             self.action_val = "Scrolling"
             y = lmList[9][2]
             if self.scroll_start_y is None:
@@ -187,6 +203,7 @@ class MouseController:
                         self._input.scroll(speed)
         else:
             self.has_target = False
-            self._release_left()
+            if not self._release_left():
+                return
             self.scroll_start_y = None
             self.action_val = "Ready"

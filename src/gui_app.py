@@ -2,6 +2,7 @@ import customtkinter as ctk
 import cv2
 import threading
 import time
+from tkinter import messagebox
 from src.hand_detector import HandDetector
 from src.mouse_controller import MouseController
 
@@ -185,7 +186,6 @@ class VirtualMouseApp(ctk.CTk):
 
             while self.running:
                 if not self.controller.active:
-                    self.controller.release_input("System Off")
                     self.controller.fps_val = 0
                     time.sleep(0.1)
                     continue
@@ -281,9 +281,9 @@ class VirtualMouseApp(ctk.CTk):
         action = self.controller.action_val
         if not self.controller.active:
             self.switch_system.deselect()
-        self.status_value.configure(text=action)
+        self.status_value.configure(text="左键释放失败" if action == "Release Failed" else action)
 
-        if action == "Left Click / Drag":
+        if action in ("Left Click / Drag", "Release Failed"):
             self.status_value.configure(text_color="#E74C3C")  # 红色
         elif action == "Scrolling":
             self.status_value.configure(text_color="#9B59B6")  # 紫色
@@ -301,7 +301,14 @@ class VirtualMouseApp(ctk.CTk):
 
     def _on_closing(self):
         """关闭窗口时的安全释放逻辑"""
+        if not self.running:
+            return
         self.running = False
         self.controller.close()
         self.detection_thread.join(timeout=1.0)
+        if self.controller.is_left_clicked:
+            messagebox.showwarning(
+                "左键释放失败", "请用实体鼠标按下并松开左键，以结束拖动。\n" + self.controller.last_error,
+                parent=self,
+            )
         self.destroy()

@@ -59,6 +59,8 @@ Scroll still requires index/middle/ring up and little down. Landmark9 entry y is
 
 `set_active`, `release_input`, and `close` share cleanup. An RLock protects input state; an Event stops the smoothing thread and close joins it. GUI failure/finally paths release input and camera resources. PyAutoGUI FAILSAFE stays enabled; only forced left-button release temporarily bypasses the corner check under the lock, restoring it immediately. The worker reads a GUI-cached preview boolean.
 
+The held flag clears only after `mouseUp()` returns successfully. Each release request makes at most two attempts. If both fail, tracking stops and the pending release is retained. Re-enabling or closing retries the release. Inactive frames never initiate retries.
+
 <a id="evidence"></a>
 
 ## Historical views and measurement limits
@@ -67,4 +69,4 @@ Scroll still requires index/middle/ring up and little down. Landmark9 entry y is
 | :---: | :---: |
 | ![Tracking](images/demo_cursor_tracking.png) | ![Pinch](images/demo_pinch_click.png) |
 
-The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Ten regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.
+The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Fourteen regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.

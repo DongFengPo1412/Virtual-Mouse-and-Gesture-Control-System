@@ -43,7 +43,7 @@ Palm scale is the 2D wrist-to-Landmark 9 distance. Camera deadzone 0.6 pixels an
 
 Historical tracking/pinch views are in the [notes](docs/technical-notes.en.md#evidence). The 180 Hz card is fixed text, not telemetry. Reproducible CPU/memory/latency/multi-resolution benchmark records are absent.
 
-Ten [headless regression tests](tests/test_input_lifecycle.py) passed using a simulated input backend. They cover drag release, right-click latching, invalid tracking data, screen bounds and worker shutdown.
+All 14 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
 
 ## Quick start
 
@@ -56,7 +56,7 @@ Use a desktop Python environment with camera/system-input permissions and MediaP
 
 ## Limits and next steps
 
-The x/y rules do not provide full 3D invariance; an open palm can still move. This revision unifies input release on pause, hand loss, camera failure, and exit. Right click uses a pinch edge; degenerate palm scales are rejected. Shared input state is locked and the smoothing worker has a stop/join lifecycle.
+The x/y rules do not provide full 3D invariance; an open palm can still move. Pause, hand loss, camera failure and exit share the same release path. If both the initial release and one retry fail, control stops and the GUI displays a warning. Right click uses a pinch edge; degenerate palm scales are rejected. Shared input state is locked and the smoothing worker has a stop/join lifecycle.
 
 Live camera and GUI behavior, OS input, camera-driver shutdown and end-to-end latency still need verification on the target desktop.
 

@@ -6,7 +6,7 @@ import sys
 import time
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.modules.setdefault("pyautogui", types.ModuleType("pyautogui"))
 from src.mouse_controller import MouseController
@@ -99,6 +99,71 @@ class LifecycleTests(unittest.TestCase):
         c = MouseController(640, 480, backend=self.backend)
         c.close()
         self.assertFalse(c.mouse_thread.is_alive())
+
+    def test_first_release_failure_retries_before_clearing_drag(self):
+        self.drag()
+        original = self.backend.mouseUp
+        attempts = []
+
+        def flaky_release():
+            attempts.append((self.backend.FAILSAFE, self.c.is_left_clicked))
+            if len(attempts) == 1:
+                raise RuntimeError("before up")
+            original()
+
+        self.backend.mouseUp = flaky_release
+        self.c.set_active(False)
+        self.assertEqual(attempts, [(False, True), (False, True)])
+        self.assertEqual(self.backend.events, ["down", ("up", False)])
+        self.assertFalse(self.c.is_left_clicked)
+        self.assertTrue(self.backend.FAILSAFE)
+
+    def test_failed_release_stops_gestures_until_explicit_retry(self):
+        self.drag()
+        with patch.object(self.backend, "mouseUp", side_effect=RuntimeError("blocked")) as up:
+            self.c.move_and_action(hand(), [0, 1, 1, 1, 0], 100.)
+            self.assertFalse(self.c.active)
+            self.assertFalse(self.c.has_target)
+            self.assertTrue(self.c.is_left_clicked)
+            self.assertTrue(self.backend.FAILSAFE)
+            self.assertEqual(self.c.action_val, "Release Failed")
+            self.assertIn("blocked", self.c.last_error)
+            for _ in range(10):
+                self.drag()
+            self.assertEqual(up.call_count, 2)
+            self.assertEqual(self.backend.events, ["down"])
+            self.assertFalse(self.c.set_active(True))
+            self.assertFalse(self.c.active)
+        self.c.set_active(True)
+        self.assertTrue(self.c.active)
+        self.assertFalse(self.c.is_left_clicked)
+        self.assertEqual(self.backend.events[-1], ("up", False))
+
+    def test_close_joins_worker_even_if_release_fails(self):
+        c = MouseController(640, 480, backend=self.backend)
+        self.addCleanup(c.close)
+        c.move_and_action(hand(left=True), [0, 1, 0, 0, 0], 100.)
+        with patch.object(self.backend, "mouseUp", side_effect=RuntimeError("offline")) as up:
+            self.assertFalse(c.close())
+            self.assertEqual(up.call_count, 2)
+            self.assertTrue(c.is_left_clicked)
+            self.assertFalse(c.mouse_thread.is_alive())
+        self.assertTrue(c.close())
+        self.assertFalse(c.is_left_clicked)
+
+    def test_shutdown_warns_when_release_remains_pending(self):
+        path = Path(__file__).parents[1] / "src/gui_app.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        close = next(n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "_on_closing")
+        scope = {"messagebox": Mock()}
+        exec(compile(ast.Module(body=[close], type_ignores=[]), str(path), "exec"), scope)
+        app = Mock(controller=self.c, running=True)
+        self.drag()
+        with patch.object(self.backend, "mouseUp", side_effect=RuntimeError("shutdown blocked")):
+            scope["_on_closing"](app)
+        scope["messagebox"].showwarning.assert_called_once()
+        self.assertIn("shutdown blocked", scope["messagebox"].showwarning.call_args.args[1])
+        app.destroy.assert_called_once()
 
     def test_detector_rejects_degenerate_palm(self):
         p = Path(__file__).parents[1] / "src/hand_detector.py"

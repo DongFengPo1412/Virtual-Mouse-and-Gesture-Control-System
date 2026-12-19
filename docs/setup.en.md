@@ -37,7 +37,7 @@ Extend index to move; pinch thumb/index to hold left and release to finish drag.
 
 ## Disable and exit
 
-Esc in the main window closes it; Esc in the OpenCV preview disables control, which can be re-enabled in the GUI. Pause, missing/invalid hands, failed camera reads, and exit use shared release. Backend errors disable control and retain an error. Detection-thread join has a one-second timeout; it cannot guarantee immediate termination of every blocking camera driver.
+Esc in the main window closes it; Esc in the OpenCV preview disables control, which can be re-enabled in the GUI. Pause, missing/invalid hands, failed camera reads, and exit use shared release. If two consecutive release attempts fail, the panel shows “左键释放失败” and disables control. Re-enabling or exiting retries the release. If a warning persists at exit, press and release the left button on a physical mouse. Detection-thread join has a one-second timeout; it cannot guarantee immediate termination of every blocking camera driver.
 
 <a id="checks"></a>
 
@@ -47,4 +47,4 @@ Esc in the main window closes it; Esc in the OpenCV preview disables control, wh
 python -B -m unittest discover -s tests -v
 ```
 
-Ten tests cover drag release, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.
+Fourteen tests cover drag release, retries, shutdown warnings, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.
