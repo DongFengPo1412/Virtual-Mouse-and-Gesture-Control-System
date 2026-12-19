@@ -31,7 +31,7 @@ The detection worker requests 640×480. Another daemon sleeps `1/180 s` between 
 | :--- | :--- |
 | Move | Outside scroll mode, index extended or left button held; always track index-base Landmark 5. |
 | Left/drag | In the movement branch, thumb/index-tip distance divided by palm scale below 0.35 triggers mouseDown; release triggers mouseUp. |
-| Right click | Only outside movement/scroll branches, thumb/middle ratio below 0.35, with a 0.5 s interval. |
+| Right click | Outside movement and scrolling, pinch thumb and middle finger once (ratio < 0.35). Release before the next pinch and allow more than 0.5 s between clicks. |
 | Scroll | Index/middle/ring extended, little finger folded; middle-base vertical offset from entry acts as a joystick. |
 | GUI | Control/preview toggles, smoothing 1–15, X/Y sensitivity 1–3, handedness/action/loop FPS. |
 
@@ -43,7 +43,7 @@ Palm scale is the 2D wrist-to-Landmark 9 distance. Camera deadzone 0.6 pixels an
 
 Historical tracking/pinch views are in the [notes](docs/technical-notes.en.md#evidence). The 180 Hz card is fixed text, not telemetry. Reproducible CPU/memory/latency/multi-resolution benchmark records are absent.
 
-All four Python files parsed in this audit. Camera, GUI, and actual mouse events were not exercised.
+Ten [headless regression tests](tests/test_input_lifecycle.py) passed using a simulated input backend. They cover drag release, right-click latching, invalid tracking data, screen bounds and worker shutdown.
 
 ## Quick start
 
@@ -58,7 +58,7 @@ Use a desktop Python environment with camera/system-input permissions and MediaP
 
 The x/y rules do not provide full 3D invariance; an open palm can still move. This revision unifies input release on pause, hand loss, camera failure, and exit. Right click uses a pinch edge; degenerate palm scales are rejected. Shared input state is locked and the smoothing worker has a stop/join lifecycle.
 
-Ten headless regression tests passed, without camera, GUI, or real OS-input acceptance. Target-platform operation, camera-driver shutdown, and latency still require measurement.
+Live camera and GUI behavior, OS input, camera-driver shutdown and end-to-end latency still need verification on the target desktop.
 
 ## Attribution and license
 
