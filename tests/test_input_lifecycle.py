@@ -4,6 +4,7 @@ import math
 from pathlib import Path
 import sys
 import time
+import threading
 import types
 import unittest
 from unittest.mock import Mock, patch
@@ -117,6 +118,60 @@ class LifecycleTests(unittest.TestCase):
         self.drag(); self.c.close(); self.c.close(); self.c.set_active(True)
         self.assertFalse(self.c.active)
         self.assertEqual(self.backend.events.count(("up", False)), 1)
+
+    def test_blocked_capture_releases_drag_and_ignores_late_frame(self):
+        c = MouseController(640, 480, backend=self.backend)
+        self.addCleanup(c.close)
+        released = threading.Event()
+        original = self.backend.mouseUp
+
+        def up():
+            original()
+            released.set()
+
+        self.backend.mouseUp = up
+        fingers = [0, 1, 0, 0, 0]
+        c.move_and_action(hand(left=True), fingers, 100.)
+        started = time.perf_counter()
+        # No further camera callbacks until the smoothing worker initiates release.
+        self.assertTrue(released.wait(2.0))
+        with c._lock:
+            self.assertFalse(c.is_left_clicked or c.has_target)
+            self.assertEqual(c.action_val, "Frame Timeout")
+        c.move_and_action(hand(left=True), fingers, 100., frame_started=started)
+        self.assertFalse(c.has_target)
+        c.move_and_action(hand(left=True), fingers, 100.)
+        self.assertEqual(self.backend.events.count("down"), 1)
+        c.move_and_action(hand(), fingers, 100.)
+        c.move_and_action(hand(left=True), fingers, 100.)
+        self.assertEqual(self.backend.events.count("down"), 2)
+
+    def test_delayed_frame_never_arms_a_new_click(self):
+        stale = time.perf_counter() - self.c.FRAME_TIMEOUT
+        self.c.move_and_action(hand(left=True), [0, 1, 0, 0, 0], 100., frame_started=stale)
+        self.assertEqual(self.backend.events, [])
+        self.assertFalse(self.c.has_target)
+
+    def test_deadzone_cancels_old_motion_without_breaking_drag(self):
+        self.drag()
+        c = self.c
+        c.clocX, c.clocY = 687., 593.
+        points = hand(left=True)
+        points[5][1:] = (130 + 687 * 380 / 1919, 115 + 593 * 250 / 1079)
+        c.move_and_action(points, [0, 1, 0, 0, 0], 100.)
+        self.assertFalse(c.has_target)
+        self.assertEqual((c.target_x, c.target_y), (c.clocX, c.clocY))
+        self.assertEqual(self.backend.events, ["down"])
+
+    def test_timeout_release_failure_stays_disabled(self):
+        self.drag()
+        with patch.object(self.backend, "mouseUp", side_effect=RuntimeError("blocked")):
+            with self.c._lock:
+                self.c._expire_frame(self.c._last_frame + self.c.FRAME_TIMEOUT)
+            self.assertFalse(self.c.active)
+            self.assertFalse(self.c.has_target)
+            self.assertTrue(self.c.is_left_clicked)
+            self.assertEqual(self.c.action_val, "Release Failed")
 
     def test_worker_can_be_joined(self):
         c = MouseController(640, 480, backend=self.backend)

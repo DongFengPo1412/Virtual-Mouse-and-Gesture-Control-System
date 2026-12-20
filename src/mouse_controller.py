@@ -13,6 +13,8 @@ class MouseController:
     An injected backend permits regression tests without desktop input.
     """
 
+    FRAME_TIMEOUT = 0.5  # Includes blocking reads and hand detection.
+
     def __init__(self, wCam, hCam, smoothening=4, frameR_x=130, frameR_y=115,
                  click_ratio=0.35, right_click_ratio=0.35, *, backend=None,
                  start_thread=True):
@@ -40,6 +42,9 @@ class MouseController:
         self.clocX, self.clocY = self._input.position()
         self.target_x, self.target_y = self.clocX, self.clocY
         self.has_target = False
+        self._last_frame = None
+        self._discard_before = 0.0
+        self._wait_left_release = False
         self.mouse_thread = None
         if start_thread:
             self.mouse_thread = threading.Thread(target=self._mouse_interpolation_loop, daemon=True)
@@ -67,6 +72,8 @@ class MouseController:
         return False
 
     def _clear_tracking(self, reason):
+        self._last_frame = None
+        self._discard_before = time.perf_counter()
         # Losing a frame or pausing is not an observed release of a right pinch.
         self.has_target = False
         self.scroll_start_y = None
@@ -94,10 +101,18 @@ class MouseController:
         with self._lock:
             return not self.is_left_clicked
 
+    def _expire_frame(self, now):
+        # Called under _lock from both the independent worker and the frame consumer.
+        if self._last_frame is not None and now - self._last_frame >= self.FRAME_TIMEOUT:
+            if self.is_left_clicked:
+                self._wait_left_release = True
+            self.release_input("Frame Timeout")
+
     def _mouse_interpolation_loop(self):
         while not self._stop.is_set():
             try:
                 with self._lock:
+                    self._expire_frame(time.perf_counter())
                     if self.active and self.has_target:
                         dx, dy = self.target_x - self.clocX, self.target_y - self.clocY
                         dist = math.hypot(dx, dy)
@@ -119,9 +134,16 @@ class MouseController:
     def get_distance(p1_coord, p2_coord):
         return math.hypot(p2_coord[0] - p1_coord[0], p2_coord[1] - p1_coord[1])
 
-    def move_and_action(self, lmList, fingers, palm_scale, img=None):
+    def move_and_action(self, lmList, fingers, palm_scale, img=None, *, frame_started=None):
         with self._lock:
+            now = time.perf_counter()
+            self._expire_frame(now)
             if not self.active:
+                return
+            if frame_started is None:
+                frame_started = now
+            if (not math.isfinite(frame_started) or frame_started < self._discard_before or
+                    not 0 <= now - frame_started < self.FRAME_TIMEOUT):
                 return
             if not lmList:
                 self.release_input("No Hand")
@@ -132,6 +154,7 @@ class MouseController:
                 self.release_input("Invalid Hand")
                 return
             try:
+                self._last_frame = frame_started
                 self._apply_gesture(lmList, fingers, palm_scale)
             except Exception as exc:
                 self.last_error = str(exc)
@@ -150,6 +173,8 @@ class MouseController:
 
         left_ratio = self.get_distance(thumb, index) / palm_scale
         right_ratio = self.get_distance(thumb, middle) / palm_scale
+        if left_ratio >= self.click_ratio:
+            self._wait_left_release = False
         right_pinched = right_ratio < self.right_click_ratio
         right_edge = right_pinched and not self.is_right_clicked
         # Rearm only on release, including while other gestures have priority.
@@ -163,11 +188,9 @@ class MouseController:
             y = float(np.interp(y_track, (ry, self.hCam - ry), (0, self.hScr - 1)))
             if not self.has_target:
                 self.clocX, self.clocY = self._input.position()
-                self.target_x, self.target_y = x, y
-                self.has_target = True
-            if math.hypot(x - self.clocX, y - self.clocY) > 1.5:
-                self.target_x, self.target_y = x, y
-            if left_ratio < self.click_ratio:
+            self.has_target = math.hypot(x - self.clocX, y - self.clocY) > 1.5
+            self.target_x, self.target_y = (x, y) if self.has_target else (self.clocX, self.clocY)
+            if left_ratio < self.click_ratio and not self._wait_left_release:
                 if not self.is_left_clicked:
                     self.is_left_clicked = True
                     self._input.mouseDown()

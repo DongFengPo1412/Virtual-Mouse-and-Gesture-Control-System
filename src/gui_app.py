@@ -190,6 +190,7 @@ class VirtualMouseApp(ctk.CTk):
                     time.sleep(0.1)
                     continue
 
+                frame_started = time.perf_counter()
                 success, img = cap.read()
                 if not success:
                     self.controller.release_input("Camera Unavailable")
@@ -209,7 +210,8 @@ class VirtualMouseApp(ctk.CTk):
 
                     self.controller.hand_type_val = hand_type
                     # 更新坐标，传给控制器由 180Hz 线程去插值移动
-                    self.controller.move_and_action(lmList, fingers, palm_scale, img)
+                    self.controller.move_and_action(lmList, fingers, palm_scale, img,
+                                                    frame_started=frame_started)
 
                     # 如果开启画面监控，绘制边界框
                     if self._preview_enabled and bbox:

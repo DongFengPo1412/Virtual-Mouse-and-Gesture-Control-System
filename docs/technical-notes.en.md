@@ -61,6 +61,8 @@ Scroll still requires index/middle/ring up and little down. Landmark9 entry y is
 
 The held flag clears only after `mouseUp()` returns successfully. Each release request makes at most two attempts. If both fail, tracking stops and the pending release is retained. Re-enabling or closing retries the release. Inactive frames never initiate retries.
 
+Frame age includes camera reads and hand detection. Late frames cannot restart a drag. A new target within 1.5 pixels of the smoothed position cancels the previous movement.
+
 <a id="evidence"></a>
 
 ## Historical views and measurement limits
@@ -69,4 +71,4 @@ The held flag clears only after `mouseUp()` returns successfully. Each release r
 | :---: | :---: |
 | ![Tracking](images/demo_cursor_tracking.png) | ![Pinch](images/demo_pinch_click.png) |
 
-The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Fifteen regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.
+The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Nineteen regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.
