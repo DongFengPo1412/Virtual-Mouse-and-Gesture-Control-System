@@ -253,6 +253,68 @@ class LifecycleTests(unittest.TestCase):
         self.assertTrue(c.close())
         self.assertFalse(c.is_left_clicked)
 
+    def camera_fixture(self):
+        path = Path(__file__).parents[1] / "src/gui_app.py"
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        methods = {"_detection_loop", "_toggle_system", "_update_telemetry_loop"}
+        nodes = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in methods]
+        scope = {"cv2": Mock(), "time": Mock()}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), scope)
+        app = Mock(controller=self.c, running=True, _preview_enabled=False)
+        app.detection_thread.is_alive.return_value = False
+        app.switch_system.get.return_value = True
+        return scope, app
+
+    def test_camera_creation_failure_disables_switch_and_closes_detector(self):
+        scope, app = self.camera_fixture()
+        scope["cv2"].VideoCapture.side_effect = RuntimeError("open failed")
+        scope["_detection_loop"](app)
+        app.detector.hands.close.assert_called_once()
+        self.assertFalse(self.c.active)
+        self.assertIn("open failed", self.c.last_error)
+        scope["_toggle_system"](app)
+        scope["_update_telemetry_loop"](app)
+        self.assertFalse(self.c.active)
+        app.switch_system.configure.assert_called_with(state="disabled")
+        app.status_value.configure.assert_any_call(text="检测停止，请重启")
+
+    def test_camera_setup_exception_releases_capture_and_drag(self):
+        scope, app = self.camera_fixture()
+        cap = scope["cv2"].VideoCapture.return_value
+        cap.set.side_effect = RuntimeError("setup failed")
+        self.drag()
+        scope["_detection_loop"](app)
+        self.assertFalse(self.c.active)
+        self.assertEqual(self.backend.events, ["down", ("up", False)])
+        cap.release.assert_called_once()
+        app.detector.hands.close.assert_called_once()
+
+    def test_detector_exception_after_read_retry_cannot_be_reenabled(self):
+        scope, app = self.camera_fixture()
+        cap = scope["cv2"].VideoCapture.return_value
+        cap.read.side_effect = [(False, None), (True, object())]
+        app.detector.findHands.side_effect = RuntimeError("detector stopped")
+        scope["_detection_loop"](app)
+        self.assertEqual(cap.read.call_count, 2)
+        self.assertIn("detector stopped", self.c.last_error)
+        scope["_toggle_system"](app)
+        self.assertFalse(self.c.active)
+        cap.release.assert_called_once()
+        app.detector.hands.close.assert_called_once()
+
+    def test_camera_read_exception_preserves_pending_release_warning(self):
+        scope, app = self.camera_fixture()
+        cap = scope["cv2"].VideoCapture.return_value
+        cap.read.side_effect = RuntimeError("read failed")
+        self.drag()
+        with patch.object(self.backend, "mouseUp", side_effect=RuntimeError("release failed")):
+            scope["_detection_loop"](app)
+            scope["_update_telemetry_loop"](app)
+        app.status_value.configure.assert_any_call(text="左键释放失败")
+        self.assertFalse(self.c.active)
+        self.assertTrue(self.c.is_left_clicked)
+        self.assertTrue(self.c.close())
+
     def test_shutdown_warns_when_release_remains_pending(self):
         path = Path(__file__).parents[1] / "src/gui_app.py"
         tree = ast.parse(path.read_text(encoding="utf-8"))

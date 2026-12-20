@@ -150,6 +150,9 @@ class VirtualMouseApp(ctk.CTk):
     # ==========================================
     def _toggle_system(self):
         """开启或关闭鼠标控制器的检测响应"""
+        if not self.detection_thread.is_alive():
+            self.switch_system.deselect()
+            return
         self.controller.set_active(self.switch_system.get())
 
     def _cache_preview(self, *_):
@@ -177,11 +180,11 @@ class VirtualMouseApp(ctk.CTk):
     # ==========================================
     def _detection_loop(self):
         """后台独立视频分析与检测逻辑，避免阻塞 GUI 渲染"""
-        cap = cv2.VideoCapture(0)
-        cap.set(3, 640)
-        cap.set(4, 480)
-
+        cap = None
         try:
+            cap = cv2.VideoCapture(0)
+            cap.set(3, 640)
+            cap.set(4, 480)
             p_time = time.perf_counter()
 
             while self.running:
@@ -256,12 +259,16 @@ class VirtualMouseApp(ctk.CTk):
 
         except Exception as exc:
             self.controller.last_error = str(exc)
-            self.controller.set_active(False)
         finally:
+            # A terminated detector cannot supply another frame. Closing the
+            # controller also blocks a late toggle while cleanup is in progress.
+            self.controller.fps_val = 0
+            self.controller.hand_type_val = "N/A"
+            self.controller.close()
             try:
-                self.controller.release_input("Stopped")
+                if cap is not None:
+                    cap.release()
             finally:
-                cap.release()
                 self.detector.hands.close()
                 cv2.destroyAllWindows()
 
@@ -283,9 +290,13 @@ class VirtualMouseApp(ctk.CTk):
         action = self.controller.action_val
         if not self.controller.active:
             self.switch_system.deselect()
+        if not self.detection_thread.is_alive():
+            self.switch_system.configure(state="disabled")
+            if action != "Release Failed":
+                action = "检测停止，请重启"
         self.status_value.configure(text="左键释放失败" if action == "Release Failed" else action)
 
-        if action in ("Left Click / Drag", "Release Failed"):
+        if action in ("Left Click / Drag", "Release Failed", "检测停止，请重启"):
             self.status_value.configure(text_color="#E74C3C")  # 红色
         elif action == "Scrolling":
             self.status_value.configure(text_color="#9B59B6")  # 紫色
