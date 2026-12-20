@@ -207,7 +207,9 @@ class MouseController:
             if right_edge and now - self.last_right_click_time > 0.5:
                 self._input.rightClick()
                 self.last_right_click_time = now
-            self.action_val = "Right Click"
+                self.action_val = "Right Click"
+            else:
+                self.action_val = "Right Pinch"
             if not self._release_left():
                 return
             self.scroll_start_y = None

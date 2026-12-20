@@ -303,7 +303,7 @@ class VirtualMouseApp(ctk.CTk):
             self.status_value.configure(text_color="#E74C3C")  # 红色
         elif action == "Scrolling":
             self.status_value.configure(text_color="#9B59B6")  # 紫色
-        elif action == "Right Click":
+        elif action in ("Right Click", "Right Pinch"):
             self.status_value.configure(text_color="#F1C40F")  # 黄色
         elif action == "Moving":
             self.status_value.configure(text_color="#2ECC71")  # 绿色

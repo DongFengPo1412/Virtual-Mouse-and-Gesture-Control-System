@@ -89,6 +89,16 @@ class LifecycleTests(unittest.TestCase):
             self.c.move_and_action(hand(right=True), [0]*5, 100.)
         self.assertEqual(self.backend.events.count("right"), 2)
 
+    def test_right_click_label_only_appears_on_dispatch(self):
+        with patch("src.mouse_controller.time.monotonic", side_effect=[10., 10.2, 10.6, 10.8]):
+            for release, expected in [(True, "Right Click"), (True, "Right Pinch"),
+                                      (False, "Right Pinch"), (True, "Right Click")]:
+                if release:
+                    self.c.move_and_action(hand(), [0]*5, 100.)
+                self.c.move_and_action(hand(right=True), [0]*5, 100.)
+                self.assertEqual(self.c.action_val, expected)
+        self.assertEqual(self.backend.events, ["right", "right"])
+
     def test_tracking_interruptions_do_not_rearm_a_held_right_pinch(self):
         interruptions = {
             "lost": lambda: self.c.move_and_action([], [], 0.),

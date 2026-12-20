@@ -31,7 +31,7 @@ The detection worker requests 640×480. Another daemon sleeps `1/180 s` between 
 | :--- | :--- |
 | Move | Outside scroll mode, index extended or left button held; always track index-base Landmark 5. |
 | Left/drag | In the movement branch, thumb/index-tip distance divided by palm scale below 0.35 triggers mouseDown; release triggers mouseUp. |
-| Right click | Outside movement and scrolling, pinch thumb and middle finger once (ratio < 0.35). After a pause or lost tracking, a held pinch stays latched. A second click requires an observed release and a gap of more than 0.5 s. |
+| Right click | Outside movement and scrolling, pinch thumb and middle finger once (ratio < 0.35). After a pause or lost tracking, a held pinch stays latched. A second click requires an observed release and a gap of more than 0.5 s. `Right Click` indicates a dispatched click. `Right Pinch` indicates a pinch without a new click. |
 | Scroll | Index/middle/ring extended, little finger folded; middle-base vertical offset from entry acts as a joystick. |
 | GUI | Pausing closes the preview. Resuming restores it if enabled. Control/preview toggles, smoothing 1–15, X/Y sensitivity 1–3, handedness/action/loop FPS. |
 
@@ -45,7 +45,7 @@ After 0.5 s without fresh tracking, the smoothing worker clears the target and r
 
 Historical tracking/pinch views are in the [notes](docs/technical-notes.en.md#evidence). The 180 Hz card is fixed text, not telemetry. Reproducible CPU/memory/latency/multi-resolution benchmark records are absent.
 
-All 25 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
+All 26 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
 
 ## Quick start
 
