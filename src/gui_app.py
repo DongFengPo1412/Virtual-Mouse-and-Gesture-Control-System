@@ -187,8 +187,16 @@ class VirtualMouseApp(ctk.CTk):
             cap.set(4, 480)
             p_time = time.perf_counter()
 
+            preview_open = False
             while self.running:
-                if not self.controller.active:
+                active = self.controller.active
+                if preview_open and not (active and self._preview_enabled):
+                    try:
+                        cv2.destroyWindow("AI Virtual Mouse Monitor")
+                    except cv2.error:
+                        pass  # Already closed by the window manager.
+                    preview_open = False
+                if not active:
                     self.controller.fps_val = 0
                     time.sleep(0.1)
                     continue
@@ -248,14 +256,9 @@ class VirtualMouseApp(ctk.CTk):
                     cv2.putText(img, f"Action: {self.controller.action_val}", (300, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (100, 255, 100), 2)
 
                     cv2.imshow("AI Virtual Mouse Monitor", img)
+                    preview_open = True
                     if cv2.waitKey(1) & 0xFF == 27:
                         self.controller.set_active(False)
-                else:
-                    # 若开关关闭，销毁 OpenCV 窗口释放硬件渲染开销
-                    try:
-                        cv2.destroyWindow("AI Virtual Mouse Monitor")
-                    except Exception:
-                        pass
 
         except Exception as exc:
             self.controller.last_error = str(exc)

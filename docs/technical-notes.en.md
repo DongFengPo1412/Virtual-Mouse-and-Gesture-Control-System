@@ -71,4 +71,4 @@ Frame age includes camera reads and hand detection. Late frames cannot restart a
 | :---: | :---: |
 | ![Tracking](images/demo_cursor_tracking.png) | ![Pinch](images/demo_pinch_click.png) |
 
-The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Twenty-four regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.
+The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Twenty-five regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.

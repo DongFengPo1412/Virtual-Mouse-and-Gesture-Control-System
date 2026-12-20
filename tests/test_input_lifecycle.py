@@ -265,6 +265,23 @@ class LifecycleTests(unittest.TestCase):
         app.switch_system.get.return_value = True
         return scope, app
 
+    def test_preview_escape_closes_window_while_paused(self):
+        scope, app = self.camera_fixture()
+        app._preview_enabled = True
+        video = scope["cv2"]
+        video.VideoCapture.return_value.read.return_value = True, Mock()
+        app.detector.findPosition.return_value = [], None
+        scope["time"].perf_counter.return_value = 1.
+        video.waitKey.return_value = 27
+        scope["time"].sleep.side_effect = lambda _: setattr(app, "running", False)
+
+        scope["_detection_loop"](app)
+
+        video.imshow.assert_called_once()
+        video.destroyWindow.assert_called_once_with("AI Virtual Mouse Monitor")
+        video.VideoCapture.return_value.read.assert_called_once()
+        scope["time"].sleep.assert_called_once_with(0.1)
+
     def test_camera_creation_failure_disables_switch_and_closes_detector(self):
         scope, app = self.camera_fixture()
         scope["cv2"].VideoCapture.side_effect = RuntimeError("open failed")
