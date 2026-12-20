@@ -37,7 +37,7 @@ The detection worker requests 640×480. Another daemon sleeps `1/180 s` between 
 
 Palm scale is the 2D wrist-to-Landmark 9 distance. Camera deadzone 0.6 pixels and target deadzone 1.5 pixels accompany distance-dependent smoothing. [Equations and branch priority](docs/technical-notes.en.md).
 
-After 0.5 s without fresh tracking, the smoothing worker clears the target and releases any drag. A held pinch must open before another drag can start.
+After 0.5 s without fresh tracking, the smoothing worker clears the target and releases any drag. After a timeout, pause, tracking loss, camera error or switch to scrolling, a new drag requires a visible release of the previous pinch.
 
 ## Demonstration and evidence
 
@@ -45,7 +45,7 @@ After 0.5 s without fresh tracking, the smoothing worker clears the target and r
 
 Historical tracking/pinch views are in the [notes](docs/technical-notes.en.md#evidence). The 180 Hz card is fixed text, not telemetry. Reproducible CPU/memory/latency/multi-resolution benchmark records are absent.
 
-All 19 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
+All 20 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
 
 ## Quick start
 

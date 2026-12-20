@@ -55,9 +55,32 @@ class LifecycleTests(unittest.TestCase):
     def test_camera_failure_and_missing_hand_release(self):
         for failure in (lambda: self.c.release_input("Camera Unavailable"),
                         lambda: self.c.move_and_action([], [], 0)):
+            self.c.move_and_action(hand(), [0]*5, 100.)
             self.drag(); failure()
             self.assertFalse(self.c.is_left_clicked)
             self.assertFalse(self.c.has_target)
+
+    def test_interrupted_drag_waits_for_a_valid_release(self):
+        interruptions = {
+            "lost": lambda: self.c.move_and_action([], [], 0.),
+            "camera": lambda: self.c.release_input("Camera Unavailable"),
+            "scale": lambda: self.c.move_and_action(hand(), [0]*5, 0.),
+            "pause": lambda: self.c.set_active(False),
+            "scroll": lambda: self.c.move_and_action(hand(left=True), [0, 1, 1, 1, 0], 100.),
+        }
+        for kind, interrupt in interruptions.items():
+            with self.subTest(kind=kind):
+                self.backend.events.clear()
+                self.drag()
+                interrupt()
+                if kind == "pause":
+                    self.c.set_active(True)
+                self.drag()
+                self.assertEqual(self.backend.events, ["down", ("up", False)])
+                self.c.move_and_action(hand(), [0]*5, 100.)
+                self.drag()
+                self.assertEqual(self.backend.events, ["down", ("up", False), "down"])
+                self.c.move_and_action(hand(), [0]*5, 100.)
 
     def test_right_click_is_once_per_pinch(self):
         with patch("src.mouse_controller.time.monotonic", side_effect=[1., 1.1, 1.6, 3.]):
@@ -92,6 +115,7 @@ class LifecycleTests(unittest.TestCase):
     def test_zero_nan_and_incomplete_hand_release(self):
         for points, fingers, scale in [(hand(), [0]*5, 0.), (hand(), [0]*5, math.nan),
                                        (hand()[:10], [0]*5, 100.), (hand(), [], 100.)]:
+            self.c.move_and_action(hand(), [0]*5, 100.)
             self.drag(); self.c.move_and_action(points, fingers, scale)
             self.assertEqual(self.c.action_val, "Invalid Hand")
             self.assertFalse(self.c.is_left_clicked)

@@ -83,6 +83,9 @@ class MouseController:
 
     def release_input(self, reason="No Hand"):
         with self._lock:
+            # Interrupting a drag releases the OS button, not the user's pinch.
+            if self.is_left_clicked:
+                self._wait_left_release = True
             if not self._release_left():
                 return False
             self._clear_tracking(reason)
@@ -104,8 +107,6 @@ class MouseController:
     def _expire_frame(self, now):
         # Called under _lock from both the independent worker and the frame consumer.
         if self._last_frame is not None and now - self._last_frame >= self.FRAME_TIMEOUT:
-            if self.is_left_clicked:
-                self._wait_left_release = True
             self.release_input("Frame Timeout")
 
     def _mouse_interpolation_loop(self):
@@ -212,6 +213,8 @@ class MouseController:
             self.scroll_start_y = None
         elif scroll:
             self.has_target = False
+            if self.is_left_clicked and left_ratio < self.click_ratio:
+                self._wait_left_release = True
             if not self._release_left():
                 return
             self.action_val = "Scrolling"
