@@ -67,7 +67,7 @@ class MouseController:
         return False
 
     def _clear_tracking(self, reason):
-        self.is_right_clicked = False
+        # Losing a frame or pausing is not an observed release of a right pinch.
         self.has_target = False
         self.scroll_start_y = None
         self.prev_x_track = None

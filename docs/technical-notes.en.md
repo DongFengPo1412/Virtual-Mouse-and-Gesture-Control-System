@@ -69,4 +69,4 @@ The held flag clears only after `mouseUp()` returns successfully. Each release r
 | :---: | :---: |
 | ![Tracking](images/demo_cursor_tracking.png) | ![Pinch](images/demo_pinch_click.png) |
 
-The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Fourteen regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.
+The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. Fifteen regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.

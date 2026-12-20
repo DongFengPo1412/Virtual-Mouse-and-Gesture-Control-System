@@ -65,6 +65,29 @@ class LifecycleTests(unittest.TestCase):
             self.c.move_and_action(hand(right=True), [0]*5, 100.)
         self.assertEqual(self.backend.events.count("right"), 2)
 
+    def test_tracking_interruptions_do_not_rearm_a_held_right_pinch(self):
+        interruptions = {
+            "lost": lambda: self.c.move_and_action([], [], 0.),
+            "camera": lambda: self.c.release_input("Camera Unavailable"),
+            "scale": lambda: self.c.move_and_action(hand(), [0]*5, 0.),
+            "pause": lambda: self.c.set_active(False),
+        }
+        for i, (kind, interrupt) in enumerate(interruptions.items()):
+            start = 3. + 10 * i
+            self.backend.events.clear()
+            with self.subTest(kind=kind), patch("src.mouse_controller.time.monotonic",
+                                                 side_effect=[start, start+.62, start+2.]):
+                self.c.move_and_action(hand(), [0]*5, 100.)
+                self.c.move_and_action(hand(right=True), [0]*5, 100.)
+                interrupt()
+                if kind == "pause":
+                    self.c.set_active(True)
+                self.c.move_and_action(hand(right=True), [0]*5, 100.)
+                self.assertEqual(self.backend.events, ["right"])
+                self.c.move_and_action(hand(), [0]*5, 100.)
+                self.c.move_and_action(hand(right=True), [0]*5, 100.)
+                self.assertEqual(self.backend.events, ["right", "right"])
+
     def test_zero_nan_and_incomplete_hand_release(self):
         for points, fingers, scale in [(hand(), [0]*5, 0.), (hand(), [0]*5, math.nan),
                                        (hand()[:10], [0]*5, 100.), (hand(), [], 100.)]:
