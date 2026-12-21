@@ -292,6 +292,39 @@ class LifecycleTests(unittest.TestCase):
         video.VideoCapture.return_value.read.assert_called_once()
         scope["time"].sleep.assert_called_once_with(0.1)
 
+    def test_frame_loss_clears_preview_and_restarts_fps_on_recovery(self):
+        scope, app = self.camera_fixture()
+        app._preview_enabled = True
+        video = scope["cv2"]
+        video.waitKey.return_value = -1
+        video.VideoCapture.return_value.read.side_effect = [
+            (True, Mock()), (True, Mock()), (False, None), (False, None),
+            (True, None), (True, Mock(size=0)), (True, Mock()), (True, Mock()),
+        ]
+        app.detector.findPosition.return_value = hand(), None
+        app.detector.getHandedness.return_value = "Left"
+        app.detector.fingersUp.return_value = [0] * 5
+        app.detector.getPalmScale.return_value = 100.
+        frames, failures = [], []
+
+        def snapshot(*_):
+            frames.append((self.c.fps_val, self.c.hand_type_val))
+            if len(frames) == 4:
+                app.running = False
+
+        video.imshow.side_effect = snapshot
+        scope["time"].perf_counter.side_effect = [
+            0., 0.01, 0.02, 0.05, 0.06, 0.09, 0.12, 0.15, 0.2, 0.25, 0.3, 0.375,
+        ]
+        scope["time"].sleep.side_effect = lambda _: failures.append(
+            (self.c.fps_val, self.c.hand_type_val, self.c.action_val, video.destroyWindow.call_count)
+        )
+        scope["_detection_loop"](app)
+
+        self.assertEqual(failures, [(0, "N/A", "Camera Unavailable", 1)] * 4)
+        self.assertEqual(frames, [(0, "Left"), (25, "Left"), (0, "Left"), (8, "Left")])
+        video.destroyWindow.assert_called_once_with("AI Virtual Mouse Monitor")
+
     def test_camera_creation_failure_disables_switch_and_closes_detector(self):
         scope, app = self.camera_fixture()
         scope["cv2"].VideoCapture.side_effect = RuntimeError("open failed")

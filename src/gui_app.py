@@ -185,26 +185,37 @@ class VirtualMouseApp(ctk.CTk):
             cap = cv2.VideoCapture(0)
             cap.set(3, 640)
             cap.set(4, 480)
-            p_time = time.perf_counter()
-
+            p_time = None
             preview_open = False
-            while self.running:
-                active = self.controller.active
-                if preview_open and not (active and self._preview_enabled):
+
+            def close_preview():
+                nonlocal preview_open
+                if preview_open:
                     try:
                         cv2.destroyWindow("AI Virtual Mouse Monitor")
                     except cv2.error:
                         pass  # Already closed by the window manager.
                     preview_open = False
+
+            while self.running:
+                active = self.controller.active
+                if not (active and self._preview_enabled):
+                    close_preview()
                 if not active:
                     self.controller.fps_val = 0
+                    self.controller.hand_type_val = "N/A"
+                    p_time = None
                     time.sleep(0.1)
                     continue
 
                 frame_started = time.perf_counter()
                 success, img = cap.read()
-                if not success:
+                if not success or img is None or getattr(img, "size", None) == 0:
                     self.controller.release_input("Camera Unavailable")
+                    self.controller.fps_val = 0
+                    self.controller.hand_type_val = "N/A"
+                    p_time = None
+                    close_preview()
                     time.sleep(0.03)
                     continue
 
@@ -234,7 +245,7 @@ class VirtualMouseApp(ctk.CTk):
 
                 # 计算摄像头采集帧率
                 c_time = time.perf_counter()
-                fps = 1.0 / (c_time - p_time) if (c_time - p_time) > 0 else 0
+                fps = 1.0 / (c_time - p_time) if p_time is not None and c_time > p_time else 0
                 p_time = c_time
                 self.controller.fps_val = int(fps)
 
