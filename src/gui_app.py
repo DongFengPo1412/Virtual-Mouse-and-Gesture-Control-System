@@ -212,6 +212,11 @@ class VirtualMouseApp(ctk.CTk):
 
                 frame_started = time.perf_counter()
                 success, img = cap.read()
+                # Capture can block while the GUI pauses or stops the worker.
+                if not self.running or not self.controller.active:
+                    close_preview()
+                    p_time = None
+                    continue
                 if not success or img is None or getattr(img, "size", None) == 0:
                     self.controller.release_input("Camera Unavailable")
                     p_time = None
@@ -255,6 +260,10 @@ class VirtualMouseApp(ctk.CTk):
                     cv2.putText(img, f"Hand: {self.controller.hand_type_val}", (140, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
                     cv2.putText(img, f"Action: {self.controller.action_val}", (300, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (100, 255, 100), 2)
 
+                    # Pause, shutdown or preview changes may also arrive during drawing.
+                    if not (self.running and self.controller.active and self._preview_enabled):
+                        close_preview()
+                        continue
                     cv2.imshow("AI Virtual Mouse Monitor", img)
                     preview_open = True
                     if cv2.waitKey(1) & 0xFF == 27:

@@ -308,6 +308,44 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(initial[:2], (133, 114))
         self.assertEqual(self.backend.events, [])
 
+    def test_pause_during_capture_discards_late_preview(self):
+        scope, app = self.camera_fixture()
+        app._preview_enabled = True
+        video = scope["cv2"]
+        app.detector.findPosition.return_value = [], None
+        scope["time"].perf_counter.return_value = 1.
+        scope["time"].sleep.side_effect = lambda _: setattr(app, "running", False)
+
+        def pause_read():
+            self.c.set_active(False)
+            return True, Mock()
+
+        video.VideoCapture.return_value.read.side_effect = pause_read
+        scope["_detection_loop"](app)
+        video.imshow.assert_not_called()
+        app.detector.findHands.assert_not_called()
+        self.assertEqual(self.backend.events, [])
+
+    def test_pause_during_drawing_closes_open_preview_without_another_frame(self):
+        scope, app = self.camera_fixture()
+        app._preview_enabled = True
+        video = scope["cv2"]
+        video.VideoCapture.return_value.read.return_value = True, Mock()
+        video.waitKey.return_value = -1
+        app.detector.findPosition.return_value = [], None
+        scope["time"].perf_counter.return_value = 1.
+        scope["time"].sleep.side_effect = lambda _: setattr(app, "running", False)
+
+        def draw(*args):
+            if video.imshow.called:
+                self.c.set_active(False)
+
+        video.putText.side_effect = draw
+        scope["_detection_loop"](app)
+        video.imshow.assert_called_once()
+        video.destroyWindow.assert_called_once_with("AI Virtual Mouse Monitor")
+        self.assertEqual(self.backend.events, [])
+
     def test_preview_escape_closes_window_while_paused(self):
         scope, app = self.camera_fixture()
         app._preview_enabled = True
