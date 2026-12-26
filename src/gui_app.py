@@ -260,9 +260,14 @@ class VirtualMouseApp(ctk.CTk):
                     cv2.putText(img, f"Hand: {self.controller.hand_type_val}", (140, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
                     cv2.putText(img, f"Action: {self.controller.action_val}", (300, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (100, 255, 100), 2)
 
-                    # Pause, shutdown or preview changes may also arrive during drawing.
+                    # Include drawing time in the same age limit used for input.
                     if (not self.running or not self._preview_enabled
                             or session != self.controller.active_session()):
+                        p_time = None
+                        close_preview()
+                        continue
+                    if not 0 <= time.perf_counter() - frame_started < self.controller.FRAME_TIMEOUT:
+                        self.controller.release_input("Frame Timeout")
                         p_time = None
                         close_preview()
                         continue

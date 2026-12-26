@@ -346,6 +346,64 @@ class LifecycleTests(unittest.TestCase):
         video.imshow.assert_called_once()
         self.assertEqual(self.backend.events, [])
 
+    def test_preview_rejects_slow_capture(self):
+        self._check_preview_timeout("capture")
+
+    def test_preview_rejects_slow_detection(self):
+        self._check_preview_timeout("detection")
+
+    def test_preview_rejects_slow_drawing_at_age_limit(self):
+        self._check_preview_timeout("draw")
+
+    def _check_preview_timeout(self, stage):
+        scope, app = self.camera_fixture()
+        app._preview_enabled = True
+        video = scope["cv2"]
+        cap = video.VideoCapture.return_value
+        now = 10.
+        shown = []
+
+        def slow_step(phase):
+            nonlocal now
+            if cap.read.call_count == 2 and phase == stage:
+                now += self.c.FRAME_TIMEOUT if phase == "draw" else 0.8
+
+        def capture():
+            nonlocal now
+            if cap.read.call_count > 4:
+                app.running = False
+            now += 0.125
+            slow_step("capture")
+            return True, Mock()
+
+        def detect(img, draw):
+            slow_step("detection")
+            return img
+
+        def draw(img, text, *args):
+            if text == "Active Area":
+                slow_step("draw")
+
+        scope["time"].perf_counter.side_effect = lambda: now
+        cap.read.side_effect = capture
+        app.detector.findHands.side_effect = detect
+        app.detector.findPosition.return_value = hand(), None
+        app.detector.fingersUp.return_value = [0] * 5
+        app.detector.getPalmScale.return_value = 100.
+        video.putText.side_effect = draw
+        def display(*_):
+            shown.append((cap.read.call_count, self.c.fps_val))
+            if cap.read.call_count == 4:
+                app.running = False
+
+        video.imshow.side_effect = display
+        video.waitKey.return_value = -1
+        with patch("src.mouse_controller.time.perf_counter", side_effect=lambda: now):
+            scope["_detection_loop"](app)
+        self.assertEqual(shown, [(1, 0), (3, 0), (4, 8)])
+        video.destroyWindow.assert_called_once_with("AI Virtual Mouse Monitor")
+        self.assertEqual(self.backend.events, [])
+
     def test_pause_during_capture_discards_late_preview(self):
         scope, app = self.camera_fixture()
         app._preview_enabled = True
@@ -422,7 +480,9 @@ class LifecycleTests(unittest.TestCase):
                 app.running = False
 
         video.imshow.side_effect = snapshot
-        ticks = iter([0., 0.01, 0.02, 0.05, 0.06, 0.09, 0.12, 0.15, 0.2, 0.25, 0.3, 0.375])
+        # Capture, detection and preview timestamps, or just capture on a failed read.
+        ticks = iter([0., 0.01, 0.01, 0.02, 0.05, 0.05, 0.06, 0.09, 0.12, 0.15,
+                      0.2, 0.25, 0.25, 0.3, 0.375, 0.375])
         now = 0.
 
         def advance():
