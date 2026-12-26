@@ -270,7 +270,8 @@ class LifecycleTests(unittest.TestCase):
     def camera_fixture(self):
         path = Path(__file__).parents[1] / "src/gui_app.py"
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        methods = {"_detection_loop", "_toggle_system", "_update_telemetry_loop"}
+        methods = {"_detection_loop", "_toggle_system", "_update_telemetry_loop",
+                   "_create_widgets", "_update_sens_x", "_update_sens_y"}
         nodes = [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name in methods]
         scope = {"cv2": Mock(), "time": Mock()}
         exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), scope)
@@ -278,6 +279,34 @@ class LifecycleTests(unittest.TestCase):
         app.detection_thread.is_alive.return_value = False
         app.switch_system.get.return_value = True
         return scope, app
+
+    def test_sensitivity_round_trip_preserves_initial_cursor_mapping(self):
+        scope, app = self.camera_fixture()
+        scope["ctk"] = Mock()
+        scope["ctk"].CTkSlider.side_effect = lambda *args, **kwargs: Mock()
+        for name in ("_update_sens_x", "_update_sens_y"):
+            setattr(app, name, scope[name].__get__(app))
+        # CTkSlider.set() updates the slider without calling its command.
+        scope["_create_widgets"](app)
+        app.sens_x_slider.set.assert_called_once_with(1.5)
+        app.sens_y_slider.set.assert_called_once_with(1.5)
+        points = hand()
+        points[5][1:] = (133., 115.)
+
+        def mapped():
+            self.c.move_and_action(points, [0, 1, 0, 0, 0], 100.)
+            return self.c.frameR_x, self.c.frameR_y, self.c.target_x, self.c.target_y
+
+        initial = mapped()
+        app._update_sens_x(2.)
+        app._update_sens_y(2.)
+        self.assertEqual(mapped()[:2], (180, 146))
+        for value in (1.5, 1.497, 1.504):  # all displayed as 1.50
+            app._update_sens_x(value)
+            app._update_sens_y(value)
+            self.assertEqual(mapped(), initial)
+        self.assertEqual(initial[:2], (133, 114))
+        self.assertEqual(self.backend.events, [])
 
     def test_preview_escape_closes_window_while_paused(self):
         scope, app = self.camera_fixture()

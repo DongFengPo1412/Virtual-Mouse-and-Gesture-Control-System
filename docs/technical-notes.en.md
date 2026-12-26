@@ -39,7 +39,7 @@ Tracking always uses Landmark 5; it does not switch or freeze at click onset. `n
 X=(W_s-1)\mathrm{clip}\left(\frac{x_5-R_x}{640-2R_x},0,1\right),\quad Y=(H_s-1)\mathrm{clip}\left(\frac{y_5-R_y}{480-2R_y},0,1\right)
 ```
 
-Initial margins are 130/115. Slider callbacks set `int(320-280/vx)`/`int(240-188/vy)`; displayed 1.5 and initial 130 are not identical. The GUI resizes frames to 640×480 before detection, so mapping uses that processing size. Multi-monitor and OS-scaling behavior still require live validation.
+At startup and after each slider adjustment, the GUI uses the displayed two-decimal sensitivity values to calculate margins of `int(320-280/vx)` and `int(240-188/vy)` pixels. At 1.50 on both axes, these are 133 and 114 pixels. The GUI resizes frames to 640×480 before detection, so mapping uses that processing size. Multi-monitor and OS-scaling behavior still require live validation.
 
 The coefficient uses remaining target distance d, not time-measured hand velocity:
 
@@ -71,4 +71,4 @@ Frame age includes camera reads and hand detection. Late frames cannot restart a
 | :---: | :---: |
 | ![Tracking](images/demo_cursor_tracking.png) | ![Pinch](images/demo_pinch_click.png) |
 
-The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. 29 regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.
+The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. 30 regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.

@@ -26,7 +26,7 @@ class VirtualMouseApp(ctk.CTk):
         # 2. 初始化检测参数与控制器
         self.detector = HandDetector(maxHands=1, detectionCon=0.75, trackCon=0.55)
         # 初始化 MouseController，默认平滑度为 4
-        self.controller = MouseController(wCam=640, hCam=480, smoothening=4, frameR_x=130, frameR_y=115)
+        self.controller = MouseController(wCam=640, hCam=480, smoothening=4)
 
         self.running = True
 
@@ -77,18 +77,22 @@ class VirtualMouseApp(ctk.CTk):
         self.smooth_slider.set(4)
         self.smooth_slider.grid(row=4, column=0, padx=20, pady=2, sticky="ew")
 
+        # CTkSlider.set() 不触发回调，初始化和拖动共用同一套换算。
+        initial_sensitivity = 1.5
         # X 轴灵敏度
-        self.sens_x_label = ctk.CTkLabel(self.sidebar_frame, text="X轴 灵敏度: 1.5", font=ctk.CTkFont(size=12))
+        self.sens_x_label = ctk.CTkLabel(self.sidebar_frame, text="", font=ctk.CTkFont(size=12))
         self.sens_x_label.grid(row=5, column=0, padx=20, pady=(15, 2), sticky="w")
         self.sens_x_slider = ctk.CTkSlider(self.sidebar_frame, from_=1.0, to=3.0, command=self._update_sens_x)
-        self.sens_x_slider.set(1.5)
+        self.sens_x_slider.set(initial_sensitivity)
+        self._update_sens_x(initial_sensitivity)
         self.sens_x_slider.grid(row=6, column=0, padx=20, pady=2, sticky="ew")
 
         # Y 轴灵敏度
-        self.sens_y_label = ctk.CTkLabel(self.sidebar_frame, text="Y轴 灵敏度: 1.5", font=ctk.CTkFont(size=12))
+        self.sens_y_label = ctk.CTkLabel(self.sidebar_frame, text="", font=ctk.CTkFont(size=12))
         self.sens_y_label.grid(row=7, column=0, padx=20, pady=(15, 2), sticky="w")
         self.sens_y_slider = ctk.CTkSlider(self.sidebar_frame, from_=1.0, to=3.0, command=self._update_sens_y)
-        self.sens_y_slider.set(1.5)
+        self.sens_y_slider.set(initial_sensitivity)
+        self._update_sens_y(initial_sensitivity)
         self.sens_y_slider.grid(row=8, column=0, padx=20, pady=2, sticky="ew")
 
         # ==========================================
@@ -165,14 +169,14 @@ class VirtualMouseApp(ctk.CTk):
 
     def _update_sens_x(self, value):
         """根据灵敏度因子，动态改变控制器中 X 活动边界框"""
+        value = round(value, 2)
         self.sens_x_label.configure(text=f"X轴 灵敏度: {value:.2f}")
-        # wCam=640. 默认灵敏度 1.5 对应 130 像素边界。
         self.controller.frameR_x = int(320 - 280 / value)
 
     def _update_sens_y(self, value):
         """根据灵敏度因子，动态改变控制器中 Y 活动边界框"""
+        value = round(value, 2)
         self.sens_y_label.configure(text=f"Y轴 灵敏度: {value:.2f}")
-        # hCam=480. 默认灵敏度 1.5 对应 115 像素边界。
         self.controller.frameR_y = int(240 - 188 / value)
 
     # ==========================================
