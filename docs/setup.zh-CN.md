@@ -18,7 +18,7 @@
 └── docs/   # 三语言指南、既有截图
 ```
 
-推荐先准备独立Python3.10桌面环境，装requirements中的opencv-python、numpy、mediapipe、pyautogui、customtkinter。没有锁文件；所选MediaPipe需支持`mp.solutions.hands`。Tkinter、摄像头和OS输入权限需可用；本轮未验证所有操作系统。
+使用独立的 Python 3.10 桌面环境，需有 Tkinter、摄像头访问及系统输入权限。MediaPipe 0.10.21 提供 `mp.solutions.hands`。OpenCV 只安装 `opencv-contrib-python`，避免多个包共用 `cv2` 引发冲突。下方检测器检查只处理一帧黑图，不打开摄像头。
 
 <a id="operation"></a>
 
@@ -26,6 +26,8 @@
 
 ```powershell
 python -m pip install -r requirements.txt
+python -m pip check
+python -c "import numpy as np; from src.hand_detector import HandDetector; d = HandDetector(); d.findHands(np.zeros((480, 640, 3), np.uint8)); d.hands.close()"
 python main.py
 ```
 
@@ -47,4 +49,4 @@ python main.py
 python -B -m unittest discover -s tests -v
 ```
 
-27项测试覆盖拖动释放、失败重试、退出告警、相机失败、持续右捏合、无效坐标/尺度、屏幕边界、输入错误和线程退出；使用假输入后端，没有发送OS事件。实机使用前验证物理鼠标回退、角落FAILSAFE、Esc和相机错误。历史性能数字不作为本次结果。
+29项测试覆盖拖动释放、失败重试、退出告警、相机失败、持续右捏合、无效坐标/尺度、屏幕边界、输入错误和线程退出；使用假输入后端，没有发送OS事件。实机使用前验证物理鼠标回退、角落FAILSAFE、Esc和相机错误。历史性能数字不作为本次结果。

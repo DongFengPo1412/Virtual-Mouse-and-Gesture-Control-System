@@ -73,6 +73,8 @@ class MouseController:
 
     def _clear_tracking(self, reason):
         self._last_frame = None
+        self.hand_type_val = "N/A"
+        self.fps_val = 0
         self._discard_before = time.perf_counter()
         # Losing a frame or pausing is not an observed release of a right pinch.
         self.has_target = False
@@ -135,7 +137,8 @@ class MouseController:
     def get_distance(p1_coord, p2_coord):
         return math.hypot(p2_coord[0] - p1_coord[0], p2_coord[1] - p1_coord[1])
 
-    def move_and_action(self, lmList, fingers, palm_scale, img=None, *, frame_started=None):
+    def move_and_action(self, lmList, fingers, palm_scale, img=None, *, frame_started=None,
+                        hand_type="N/A", fps=0):
         with self._lock:
             now = time.perf_counter()
             self._expire_frame(now)
@@ -146,8 +149,13 @@ class MouseController:
             if (not math.isfinite(frame_started) or frame_started < self._discard_before or
                     not 0 <= now - frame_started < self.FRAME_TIMEOUT):
                 return
+            # Publish readings under the same lock as expiry. Late frames must
+            # not restore old readings, and FPS needs two consecutive frames.
+            frame_fps = fps if self._last_frame is not None else 0
             if not lmList:
-                self.release_input("No Hand")
+                if self.release_input("No Hand"):
+                    self._last_frame = frame_started
+                    self.fps_val = frame_fps
                 return
             if (len(lmList) != 21 or len(fingers) != 5 or
                     not math.isfinite(palm_scale) or palm_scale <= 1e-6 or
@@ -156,6 +164,8 @@ class MouseController:
                 return
             try:
                 self._last_frame = frame_started
+                self.hand_type_val = hand_type
+                self.fps_val = frame_fps
                 self._apply_gesture(lmList, fingers, palm_scale)
             except Exception as exc:
                 self.last_error = str(exc)

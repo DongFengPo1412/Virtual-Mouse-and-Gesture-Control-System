@@ -18,7 +18,7 @@
 └── docs/   # 三言語ガイドと既存画像
 ```
 
-独立したデスクトップPython3.10にopencv-python・numpy・mediapipe・pyautogui・customtkinterを用意します。固定版はなく、MediaPipeには`mp.solutions.hands`が必要です。Tkinter・カメラ・OS入力権限を確認し、全OS対応の検証はしていません。
+Tkinter を利用できる Python 3.10 の仮想環境を用意し、カメラと OS 入力の権限を確認してください。MediaPipe 0.10.21 は `mp.solutions.hands` に対応します。`cv2` の競合を避けるため、OpenCV は `opencv-contrib-python` だけをインストールします。以下の検出器テストでは、カメラを開かずに黒い画像を 1 枚処理します。
 
 <a id="operation"></a>
 
@@ -26,6 +26,8 @@
 
 ```powershell
 python -m pip install -r requirements.txt
+python -m pip check
+python -c "import numpy as np; from src.hand_detector import HandDetector; d = HandDetector(); d.findHands(np.zeros((480, 640, 3), np.uint8)); d.hands.close()"
 python main.py
 ```
 
@@ -47,4 +49,4 @@ python main.py
 python -B -m unittest discover -s tests -v
 ```
 
-ドラッグ解放、再試行、終了時の警告、撮像失敗、右ピンチ保持、無効座標・尺度、画面範囲、入力例外、スレッド終了の27件を偽バックエンドで確認し、OSイベントは送っていません。対象環境で物理入力への復帰、角FAILSAFE、Esc、撮像異常を検証してください。旧性能値を今回の実測とはしません。
+ドラッグ解放、再試行、終了時の警告、撮像失敗、右ピンチ保持、無効座標・尺度、画面範囲、入力例外、スレッド終了の29件を偽バックエンドで確認し、OSイベントは送っていません。対象環境で物理入力への復帰、角FAILSAFE、Esc、撮像異常を検証してください。旧性能値を今回の実測とはしません。

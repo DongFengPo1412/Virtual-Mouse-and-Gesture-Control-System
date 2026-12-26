@@ -202,8 +202,6 @@ class VirtualMouseApp(ctk.CTk):
                 if not (active and self._preview_enabled):
                     close_preview()
                 if not active:
-                    self.controller.fps_val = 0
-                    self.controller.hand_type_val = "N/A"
                     p_time = None
                     time.sleep(0.1)
                     continue
@@ -212,8 +210,6 @@ class VirtualMouseApp(ctk.CTk):
                 success, img = cap.read()
                 if not success or img is None or getattr(img, "size", None) == 0:
                     self.controller.release_input("Camera Unavailable")
-                    self.controller.fps_val = 0
-                    self.controller.hand_type_val = "N/A"
                     p_time = None
                     close_preview()
                     time.sleep(0.03)
@@ -224,30 +220,19 @@ class VirtualMouseApp(ctk.CTk):
                 img = self.detector.findHands(img, draw=self._preview_enabled)
                 lmList, bbox = self.detector.findPosition(img, draw=False)
 
-                # 更新手别共享数据
-                if len(lmList) != 0:
-                    hand_type = self.detector.getHandedness(0)
-                    fingers = self.detector.fingersUp(0)
-                    palm_scale = self.detector.getPalmScale()
-
-                    self.controller.hand_type_val = hand_type
-                    # 更新坐标，传给控制器由 180Hz 线程去插值移动
-                    self.controller.move_and_action(lmList, fingers, palm_scale, img,
-                                                    frame_started=frame_started)
-
-                    # 如果开启画面监控，绘制边界框
-                    if self._preview_enabled and bbox:
-                        xmin, ymin, xmax, ymax = bbox
-                        cv2.rectangle(img, (xmin - 15, ymin - 15), (xmax + 15, ymax + 15), (0, 255, 100), 2)
-                else:
-                    self.controller.move_and_action([], [], 1.0)
-                    self.controller.hand_type_val = "N/A"
-
-                # 计算摄像头采集帧率
+                # 手别、帧率和手势共用同一帧的有效期。
                 c_time = time.perf_counter()
-                fps = 1.0 / (c_time - p_time) if p_time is not None and c_time > p_time else 0
+                fps = int(1.0 / (c_time - p_time)) if p_time is not None and c_time > p_time else 0
                 p_time = c_time
-                self.controller.fps_val = int(fps)
+                self.controller.move_and_action(
+                    lmList, self.detector.fingersUp(0) if lmList else [],
+                    self.detector.getPalmScale() if lmList else 1.0, img,
+                    frame_started=frame_started,
+                    hand_type=self.detector.getHandedness(0) if lmList else "N/A", fps=fps,
+                )
+                if self._preview_enabled and bbox:
+                    xmin, ymin, xmax, ymax = bbox
+                    cv2.rectangle(img, (xmin - 15, ymin - 15), (xmax + 15, ymax + 15), (0, 255, 100), 2)
 
                 # 如果显示相机监控画面，使用 OpenCV GUI 展示
                 if self._preview_enabled:
@@ -276,8 +261,6 @@ class VirtualMouseApp(ctk.CTk):
         finally:
             # A terminated detector cannot supply another frame. Closing the
             # controller also blocks a late toggle while cleanup is in progress.
-            self.controller.fps_val = 0
-            self.controller.hand_type_val = "N/A"
             self.controller.close()
             try:
                 if cap is not None:

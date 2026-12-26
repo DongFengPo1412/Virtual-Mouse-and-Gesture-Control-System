@@ -18,7 +18,7 @@
 └── docs/   # trilingual guides and existing screenshots
 ```
 
-Prepare an isolated desktop Python 3.10 environment with opencv-python,numpy,mediapipe,pyautogui,customtkinter. No lockfile exists; MediaPipe must expose `mp.solutions.hands`. Tkinter/camera/OS input access are required. This audit did not validate every platform.
+Use an isolated Python 3.10 desktop environment with Tkinter, camera access and OS input permissions. MediaPipe 0.10.21 provides `mp.solutions.hands`. Install only `opencv-contrib-python` for OpenCV to avoid conflicting `cv2` packages. The detector check below processes a black frame without opening the camera.
 
 <a id="operation"></a>
 
@@ -26,6 +26,8 @@ Prepare an isolated desktop Python 3.10 environment with opencv-python,numpy,med
 
 ```powershell
 python -m pip install -r requirements.txt
+python -m pip check
+python -c "import numpy as np; from src.hand_detector import HandDetector; d = HandDetector(); d.findHands(np.zeros((480, 640, 3), np.uint8)); d.hands.close()"
 python main.py
 ```
 
@@ -47,4 +49,4 @@ Esc in the main window closes it; Esc in the OpenCV window pauses control and cl
 python -B -m unittest discover -s tests -v
 ```
 
-Twenty-seven tests cover drag release, retries, shutdown warnings, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.
+29 tests cover drag release, retries, shutdown warnings, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.

@@ -13,6 +13,8 @@ class HandDetector:
         self.detectionCon = detectionCon
         self.trackCon = trackCon
 
+        if not hasattr(getattr(mp, "solutions", None), "hands"):
+            raise RuntimeError("MediaPipe Hands is unavailable. Install requirements.txt in a clean environment.")
         self.mpHands = mp.solutions.hands
         self.hands = self.mpHands.Hands(
             static_image_mode=self.mode,
@@ -26,6 +28,12 @@ class HandDetector:
         self.lmList = []
         self.results = None
 
+    @staticmethod
+    def _valid_landmarks(hand):
+        return len(hand.landmark) == 21 and all(
+            math.isfinite(lm.x) and math.isfinite(lm.y) for lm in hand.landmark
+        )
+
     def findHands(self, img, draw=True):
         """检测图像中的手部并在图像上绘制手部骨架"""
         imgRGB = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
@@ -33,7 +41,7 @@ class HandDetector:
 
         if self.results.multi_hand_landmarks:
             for handLms in self.results.multi_hand_landmarks:
-                if draw:
+                if draw and self._valid_landmarks(handLms):
                     self.mpDraw.draw_landmarks(img, handLms, self.mpHands.HAND_CONNECTIONS)
         return img
 
@@ -47,8 +55,10 @@ class HandDetector:
         if self.results and self.results.multi_hand_landmarks:
             if handNo < len(self.results.multi_hand_landmarks):
                 myHand = self.results.multi_hand_landmarks[handNo]
+                if not self._valid_landmarks(myHand):
+                    return [], []
+                h, w = img.shape[:2]
                 for id, lm in enumerate(myHand.landmark):
-                    h, w, c = img.shape
                     # 保留 float 亚像素高精度坐标，移除 int 强制类型转换
                     cx, cy = lm.x * w, lm.y * h
                     xList.append(cx)

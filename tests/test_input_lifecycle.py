@@ -166,13 +166,17 @@ class LifecycleTests(unittest.TestCase):
         self.backend.mouseUp = up
         fingers = [0, 1, 0, 0, 0]
         c.move_and_action(hand(left=True), fingers, 100.)
+        c.move_and_action(hand(left=True), fingers, 100., hand_type="Left", fps=27)
+        self.assertEqual((c.hand_type_val, c.fps_val), ("Left", 27))
         started = time.perf_counter()
         # No further camera callbacks until the smoothing worker initiates release.
         self.assertTrue(released.wait(2.0))
         with c._lock:
             self.assertFalse(c.is_left_clicked or c.has_target)
             self.assertEqual(c.action_val, "Frame Timeout")
-        c.move_and_action(hand(left=True), fingers, 100., frame_started=started)
+            self.assertEqual((c.hand_type_val, c.fps_val), ("N/A", 0))
+        c.move_and_action(hand(left=True), fingers, 100., frame_started=started, hand_type="Left", fps=27)
+        self.assertEqual((c.hand_type_val, c.fps_val), ("N/A", 0))
         self.assertFalse(c.has_target)
         c.move_and_action(hand(left=True), fingers, 100.)
         self.assertEqual(self.backend.events.count("down"), 1)
@@ -313,13 +317,21 @@ class LifecycleTests(unittest.TestCase):
                 app.running = False
 
         video.imshow.side_effect = snapshot
-        scope["time"].perf_counter.side_effect = [
-            0., 0.01, 0.02, 0.05, 0.06, 0.09, 0.12, 0.15, 0.2, 0.25, 0.3, 0.375,
-        ]
+        ticks = iter([0., 0.01, 0.02, 0.05, 0.06, 0.09, 0.12, 0.15, 0.2, 0.25, 0.3, 0.375])
+        now = 0.
+
+        def advance():
+            nonlocal now
+            now = next(ticks)
+            return now
+
+        scope["time"].perf_counter.side_effect = advance
         scope["time"].sleep.side_effect = lambda _: failures.append(
             (self.c.fps_val, self.c.hand_type_val, self.c.action_val, video.destroyWindow.call_count)
         )
-        scope["_detection_loop"](app)
+        # Drive the controller and camera with the same monotonic clock.
+        with patch("src.mouse_controller.time.perf_counter", side_effect=lambda: now):
+            scope["_detection_loop"](app)
 
         self.assertEqual(failures, [(0, "N/A", "Camera Unavailable", 1)] * 4)
         self.assertEqual(frames, [(0, "Left"), (25, "Left"), (0, "Left"), (8, "Left")])
@@ -389,13 +401,44 @@ class LifecycleTests(unittest.TestCase):
         self.assertIn("shutdown blocked", scope["messagebox"].showwarning.call_args.args[1])
         app.destroy.assert_called_once()
 
-    def test_detector_rejects_degenerate_palm(self):
+    def make_detector(self):
         p = Path(__file__).parents[1] / "src/hand_detector.py"
         tree = ast.parse(p.read_text(encoding="utf-8"))
         cls = next(n for n in tree.body if isinstance(n, ast.ClassDef))
-        scope = {"math": math}
+        scope = {"math": math, "cv2": Mock()}
         exec(compile(ast.Module(body=[cls], type_ignores=[]), str(p), "exec"), scope)
         detector = scope[cls.name].__new__(scope[cls.name])
+        return detector
+
+    def test_detector_discards_nonfinite_landmarks_before_drawing_and_recovers(self):
+        d = self.make_detector()
+        d.mpDraw, d.mpHands, d.hands = Mock(), Mock(), Mock()
+        img = types.SimpleNamespace(shape=(480, 640, 3))
+        points = [types.SimpleNamespace(x=0.5, y=0.5) for _ in range(21)]
+        d.hands.process.return_value.multi_hand_landmarks = [types.SimpleNamespace(landmark=points)]
+        for i, axis, value in [(0, "x", math.nan), (20, "y", math.inf), (5, "x", -math.inf)]:
+            with self.subTest(i=i, value=value):
+                setattr(points[i], axis, value)
+                d.findHands(img)
+                self.assertEqual(d.findPosition(img), ([], []))
+                self.assertEqual(d.lmList, [])
+                d.mpDraw.draw_landmarks.assert_not_called()
+                setattr(points[i], axis, 0.5)
+        d.findHands(img)
+        self.assertEqual(len(d.findPosition(img)[0]), 21)
+        d.mpDraw.draw_landmarks.assert_called_once()
+
+    def test_empty_frame_fps_expires_without_a_hand(self):
+        for _ in range(2):
+            self.c.move_and_action([], [], 0, fps=27)
+        self.assertEqual(self.c.fps_val, 27)
+        self.c._expire_frame(self.c._last_frame + self.c.FRAME_TIMEOUT)
+        self.assertEqual(self.c.fps_val, 0)
+        self.c.move_and_action(hand(), [0]*5, 100., hand_type="Right", fps=1)
+        self.assertEqual((self.c.hand_type_val, self.c.fps_val), ("Right", 0))
+
+    def test_detector_rejects_degenerate_palm(self):
+        detector = self.make_detector()
         detector.lmList = [[i, 0., 0.] for i in range(21)]
         self.assertEqual(detector.fingersUp(), [])
 
