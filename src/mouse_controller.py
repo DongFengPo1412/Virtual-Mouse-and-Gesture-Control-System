@@ -131,7 +131,12 @@ class MouseController:
                         self.clocX += dx * alpha
                         self.clocY += dy * alpha
                         if abs(dx) > 0.5 or abs(dy) > 0.5:
-                            self._input.moveTo(int(self.clocX), int(self.clocY))
+                            # Keep the four emergency corners available to the physical
+                            # mouse. Check the actual pixel after interpolation and rounding.
+                            x, y = int(self.clocX), int(self.clocY)
+                            if x in (0, self.wScr - 1) and y in (0, self.hScr - 1) and self.wScr > 2:
+                                x = 1 if x == 0 else self.wScr - 2
+                            self._input.moveTo(x, y)
             except Exception as exc:
                 self.last_error = str(exc)
                 try:

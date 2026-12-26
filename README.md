@@ -45,7 +45,7 @@ Nonfinite x/y coordinates invalidate the hand before drawing or computing bounds
 
 Historical tracking/pinch views are in the [notes](docs/technical-notes.en.md#evidence). The 180 Hz card is fixed text, not telemetry. Reproducible CPU/memory/latency/multi-resolution benchmark records are absent.
 
-All 40 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
+All 42 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup. Even at smoothing level 1, gesture-driven movement avoids the four corner pixels. Moving the physical mouse to a corner still triggers the fail-safe.
 
 ## Quick start
 

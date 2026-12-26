@@ -140,6 +140,46 @@ class LifecycleTests(unittest.TestCase):
         self.c.move_and_action(points, [0, 1, 0, 0, 0], 100.)
         self.assertEqual((self.c.target_x, self.c.target_y), (1919., 1079.))
 
+    def _one_smoothing_step(self, target):
+        self.c.smoothening = 1
+        self.c.clocX, self.c.clocY = self.backend.position()
+        self.c.target_x, self.c.target_y = target
+        self.c.has_target = True
+        stop = Mock()
+        stop.is_set.side_effect = [False, True]
+        with patch.object(self.c, "_stop", stop):
+            self.c._mouse_interpolation_loop()
+
+    def test_corner_targets_keep_physical_failsafe_available(self):
+        for x in (0, 1919):
+            for y in (0, 1079):
+                with self.subTest(x=x, y=y):
+                    self._one_smoothing_step((x, y))
+                    self.assertEqual(self.backend.events[-1], ("move", 1 if x == 0 else 1918, y))
+        # Rounding the interpolated point can also land on an exact corner.
+        self._one_smoothing_step((0.8, 0.1))
+        self.assertEqual(self.backend.events[-1], ("move", 1, 0))
+        self._one_smoothing_step((0, 140))
+        self.assertEqual(self.backend.events[-1], ("move", 0, 140))
+        self.assertTrue(self.backend.FAILSAFE)
+
+    def test_physical_corner_still_stops_gesture_control_and_releases_drag(self):
+        self.drag()
+        self.backend.position = lambda: (0, 0)
+
+        def move(x, y):
+            if self.backend.FAILSAFE and self.backend.position() == (0, 0):
+                raise RuntimeError("physical corner")
+            self.fail("The backend corner guard was bypassed")
+
+        self.backend.moveTo = move
+        self._one_smoothing_step((700, 300))
+        self.assertFalse(self.c.active)
+        self.assertFalse(self.c.is_left_clicked)
+        self.assertTrue(self.backend.FAILSAFE)
+        self.assertIn("physical corner", self.c.last_error)
+        self.assertEqual(self.backend.events, ["down", ("up", False)])
+
     def test_backend_failure_disables_and_releases(self):
         def fail(): raise RuntimeError("backend unavailable")
         self.backend.mouseDown = fail
