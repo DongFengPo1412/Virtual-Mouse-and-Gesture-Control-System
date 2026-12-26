@@ -187,6 +187,9 @@ class VirtualMouseApp(ctk.CTk):
         cap = None
         try:
             cap = cv2.VideoCapture(0)
+            if not cap.isOpened():
+                self.controller.last_error = "Camera 0 unavailable"
+                return
             cap.set(3, 640)
             cap.set(4, 480)
             p_time = None
@@ -310,10 +313,11 @@ class VirtualMouseApp(ctk.CTk):
         if not self.detection_thread.is_alive():
             self.switch_system.configure(state="disabled")
             if action != "Release Failed":
-                action = "检测停止，请重启"
+                action = ("相机不可用，请重启" if self.controller.last_error == "Camera 0 unavailable"
+                          else "检测停止，请重启")
         self.status_value.configure(text="左键释放失败" if action == "Release Failed" else action)
 
-        if action in ("Left Click / Drag", "Release Failed", "检测停止，请重启"):
+        if action in ("Left Click / Drag", "Release Failed", "检测停止，请重启", "相机不可用，请重启"):
             self.status_value.configure(text_color="#E74C3C")  # 红色
         elif action == "Scrolling":
             self.status_value.configure(text_color="#9B59B6")  # 紫色

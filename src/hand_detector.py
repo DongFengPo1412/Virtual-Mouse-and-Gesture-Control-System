@@ -77,15 +77,13 @@ class HandDetector:
         return self.lmList, bbox
 
     def getHandedness(self, handNo=0):
-        """
-        获取当前检测到的手是左手还是右手
-        返回 'Left' 或 'Right'，若未检测到则返回 'Right' 作为默认值
-        """
-        if self.results and self.results.multi_handedness:
-            if handNo < len(self.results.multi_handedness):
-                # classification[0].label 可能是 "Left" 或 "Right"
-                return self.results.multi_handedness[handNo].classification[0].label
-        return "Right"
+        """Return the reported hand label, or N/A when classification is absent."""
+        hands = getattr(getattr(self, "results", None), "multi_handedness", None)
+        if not hands or not 0 <= handNo < len(hands):
+            return "N/A"
+        classes = getattr(hands[handNo], "classification", None)
+        label = getattr(classes[0], "label", None) if classes else None
+        return label if label in ("Left", "Right") else "N/A"
 
     def fingersUp(self, handNo=0):
         """

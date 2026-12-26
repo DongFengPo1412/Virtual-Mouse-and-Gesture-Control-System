@@ -33,6 +33,8 @@ python main.py
 
 Launch from the root. Control starts enabled; camera 0 requests 640×480, without a camera-selection menu. Switches control detection/preview. Higher smoothing slows response; X/Y sliders shrink the active area to increase sensitivity. Both sliders start at 1.50, with horizontal and vertical margins of 133 and 114 pixels respectively.
 
+If camera 0 fails to open at startup, control is disabled and the panel prompts you to restart. Check the connection, camera permissions and other applications using the camera before restarting. A transient read failure on an open camera releases input and retries. Missing handedness displays as `N/A` while valid landmarks remain usable.
+
 Extend index to move; pinch thumb/index to hold left and release to finish drag. Right pinch uses thumb/middle only when movement is not selected. Scroll with three fingers up/little down, displacing from the entry center; recenter to stop. Esc closes the main window or disables control from the preview. Hiding preview does not stop detection.
 
 <a id="lifecycle"></a>
@@ -49,4 +51,4 @@ Esc in the main window closes it; Esc in the OpenCV window pauses control and cl
 python -B -m unittest discover -s tests -v
 ```
 
-37 tests cover drag release, retries, shutdown warnings, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.
+40 tests cover drag release, retries, shutdown warnings, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.

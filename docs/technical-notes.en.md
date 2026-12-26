@@ -13,7 +13,7 @@
 | [src/hand_detector.py](../src/hand_detector.py) | Hands wrapper,21 float x/y landmarks, handedness, finger rules, palm scale. |
 | [src/mouse_controller.py](../src/mouse_controller.py) | np.interp mapping, smoothing, button/scroll state, PyAutoGUI. |
 
-There is no `src/__init__.py`; namespace-package imports work without inventing the old tree's missing file. Requirements are unpinned.
+Python imports `src` as a namespace package. The [requirements](../requirements.txt) pin `opencv-contrib-python==4.11.0.86` and `mediapipe==0.10.21`, require `numpy<2` and leave PyAutoGUI and CustomTkinter unpinned.
 
 <a id="detection"></a>
 
@@ -53,7 +53,7 @@ For s=4 the range is 0.008–0.25; s=1 can reach 1.0. It is not the old 0.05–0
 
 ## Priority and lifecycle
 
-Priority remains inactive/invalid input, move/left, right, scroll, ready. Right click fires on the pinch edge, stays latched until release, and retains a 0.5 s cooldown. Movement still has priority and an open palm can move. Left uses down/up for dragging; there is no dedicated double-click classifier.
+Inactive or invalid input releases control. For valid frames, scrolling takes precedence over movement and left drag, followed by right click and idle. Entering scroll releases a held left button. Right click fires on the pinch edge and requires a release and more than 0.5 s between clicks. An open palm can move the pointer. Left drag uses down/up events with no separate double-click classifier.
 
 Scroll still requires index/middle/ring up and little down. Landmark9 entry y is the center, with a 15-pixel deadzone and factor 0.25. Input checks require 21 finite points, five finger states, and a positive finite palm scale.
 
@@ -71,4 +71,4 @@ Frame age includes camera reads and hand detection. Late frames cannot restart a
 | :---: | :---: |
 | ![Tracking](images/demo_cursor_tracking.png) | ![Pinch](images/demo_pinch_click.png) |
 
-The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. 37 regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.
+The 180 Hz card now labels a loop target, not measured input performance. Camera frames are resized to 640×480 before analysis; screen targets lie between zero and width/height minus one. 40 regressions use an injected fake backend without desktop events; four sources parse. Live camera/GUI behavior and blocking drivers remain platform-dependent tests.

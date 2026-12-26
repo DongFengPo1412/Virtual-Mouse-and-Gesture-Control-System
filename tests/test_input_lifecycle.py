@@ -502,6 +502,44 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(frames, [(0, "Left"), (25, "Left"), (0, "Left"), (8, "Left")])
         video.destroyWindow.assert_called_once_with("AI Virtual Mouse Monitor")
 
+    def test_unopened_camera_stops_without_polling_and_releases_drag(self):
+        scope, app = self.camera_fixture()
+        cap = scope["cv2"].VideoCapture.return_value
+        cap.isOpened.return_value = False
+        cap.read.side_effect = AssertionError("unopened capture must not be polled")
+        self.drag()
+        scope["_detection_loop"](app)
+        cap.read.assert_not_called()
+        cap.set.assert_not_called()
+        cap.release.assert_called_once()
+        app.detector.hands.close.assert_called_once()
+        self.assertEqual(self.backend.events, ["down", ("up", False)])
+        scope["_toggle_system"](app)
+        scope["_update_telemetry_loop"](app)
+        self.assertFalse(self.c.active)
+        app.switch_system.configure.assert_called_with(state="disabled")
+        app.status_value.configure.assert_any_call(text="相机不可用，请重启")
+
+    def test_handedness_can_be_missing_and_recover(self):
+        d = self.make_detector()
+        ns = types.SimpleNamespace
+        self.assertEqual(d.getHandedness(), "N/A")
+        for missing in (None, [], [None], [ns(classification=[])],
+                        [ns(classification=[ns(label="unknown")])]):
+            d.results = ns(multi_handedness=missing)
+            self.assertEqual(d.getHandedness(), "N/A")
+        d.results = ns(multi_handedness=[ns(classification=[ns(label=label)])
+                                        for label in ("Left", "Right")])
+        self.assertEqual([d.getHandedness(i) for i in (-1, 0, 1, 2)],
+                         ["N/A", "Left", "Right", "N/A"])
+
+    def test_scroll_takes_priority_over_both_pinches(self):
+        self.drag()
+        for points in (hand(left=True), hand(right=True)):
+            self.c.move_and_action(points, [0, 1, 1, 1, 0], 100.)
+            self.assertEqual(self.c.action_val, "Scrolling")
+        self.assertEqual(self.backend.events, ["down", ("up", False)])
+
     def test_camera_creation_failure_disables_switch_and_closes_detector(self):
         scope, app = self.camera_fixture()
         scope["cv2"].VideoCapture.side_effect = RuntimeError("open failed")

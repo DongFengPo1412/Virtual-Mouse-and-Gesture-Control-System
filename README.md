@@ -45,7 +45,7 @@ Nonfinite x/y coordinates invalidate the hand before drawing or computing bounds
 
 Historical tracking/pinch views are in the [notes](docs/technical-notes.en.md#evidence). The 180 Hz card is fixed text, not telemetry. Reproducible CPU/memory/latency/multi-resolution benchmark records are absent.
 
-All 37 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
+All 40 [headless regression tests](tests/test_input_lifecycle.py) passed with a simulated input backend. They cover drag release and retry, right-click latching, invalid tracking data, screen bounds, shutdown warnings and worker cleanup.
 
 ## Quick start
 

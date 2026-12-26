@@ -45,7 +45,7 @@ flowchart LR
 
 历史追踪与捏合截图见[技术说明](docs/technical-notes.zh-CN.md#evidence)。截图中180 Hz卡片是固定文字，不能作为实测；没有保留可复现的CPU、内存、延迟或多分辨率基准记录。
 
-37 项[离线回归测试](tests/test_input_lifecycle.py)通过。模拟输入覆盖拖拽释放和重试、单次捏合防重复右击、无效跟踪数据、屏幕边界、退出告警和线程回收。
+40 项[离线回归测试](tests/test_input_lifecycle.py)通过。模拟输入覆盖拖拽释放和重试、单次捏合防重复右击、无效跟踪数据、屏幕边界、退出告警和线程回收。
 
 ## 快速开始
 
