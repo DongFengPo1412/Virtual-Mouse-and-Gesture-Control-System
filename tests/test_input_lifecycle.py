@@ -308,6 +308,44 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(initial[:2], (133, 114))
         self.assertEqual(self.backend.events, [])
 
+    def test_resume_during_capture_skips_old_frame_before_detection(self):
+        self._resume_in_frame(during_read=True)
+
+    def test_resume_during_drawing_skips_old_frame_before_display(self):
+        self._resume_in_frame(during_read=False)
+
+    def _resume_in_frame(self, during_read):
+        scope, app = self.camera_fixture()
+        video = scope["cv2"]
+        app._preview_enabled = True
+        scope["time"].perf_counter.side_effect = time.perf_counter
+        app.detector.findPosition.return_value = [], None
+        cap = video.VideoCapture.return_value
+
+        def resume():
+            self.c.set_active(False)
+            self.c.set_active(True)
+
+        def capture():
+            if cap.read.call_count == 1 and during_read:
+                resume()
+            if cap.read.call_count > 2:
+                app.running = False
+            return True, Mock()
+
+        def draw(*args):
+            if not during_read and video.putText.call_count == 1:
+                resume()
+
+        cap.read.side_effect = capture
+        video.putText.side_effect = draw
+        video.waitKey.return_value = -1
+        scope["_detection_loop"](app)
+        self.assertEqual(cap.read.call_count, 3)
+        self.assertEqual(app.detector.findHands.call_count, 1 if during_read else 2)
+        video.imshow.assert_called_once()
+        self.assertEqual(self.backend.events, [])
+
     def test_pause_during_capture_discards_late_preview(self):
         scope, app = self.camera_fixture()
         app._preview_enabled = True

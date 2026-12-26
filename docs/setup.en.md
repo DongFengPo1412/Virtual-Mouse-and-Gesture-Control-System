@@ -49,4 +49,4 @@ Esc in the main window closes it; Esc in the OpenCV window pauses control and cl
 python -B -m unittest discover -s tests -v
 ```
 
-32 tests cover drag release, retries, shutdown warnings, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.
+34 tests cover drag release, retries, shutdown warnings, camera failure, held right pinch, invalid coordinates/scale, screen bounds, input failures, and worker exit using a fake input backend. No OS events are emitted. Validate physical-input fallback, corner FAILSAFE, Esc, and camera errors on the target desktop. Historical performance numbers are not new results.

@@ -44,6 +44,7 @@ class MouseController:
         self.has_target = False
         self._last_frame = None
         self._discard_before = 0.0
+        self._active_session = 0
         self._wait_left_release = False
         self.mouse_thread = None
         if start_thread:
@@ -93,8 +94,14 @@ class MouseController:
             self._clear_tracking(reason)
             return True
 
+    def active_session(self):
+        """A preview frame belongs to one uninterrupted period of control."""
+        with self._lock:
+            return self._active_session if self.active else None
+
     def set_active(self, active):
         with self._lock:
+            self._active_session += 1
             self.active = bool(active) and not self._stop.is_set()
             return self.release_input("Ready" if self.active else "System Off")
 
